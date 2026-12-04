@@ -69,7 +69,7 @@ async def handle_twitter_link(message: types.Message):
         await status_msg.edit_text(f"error: {e}")
 
 async def main():
-    print(f"Running... Telegram proxy: {'enabled' if BOT_PROXY else 'disabled'}")
+    print(f"Running... Telegram/media proxy: {'enabled' if BOT_PROXY else 'disabled'}")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
