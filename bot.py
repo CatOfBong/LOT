@@ -3,6 +3,7 @@ import re
 import asyncio
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, types
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.filters import CommandStart
 from aiogram.types import FSInputFile
 
@@ -10,8 +11,9 @@ from test import download_twitter_media
 
 load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN")
+BOT_PROXY = os.getenv("BOT_PROXY", "").strip() or None
 
-bot = Bot(token=BOT_TOKEN)
+bot = Bot(token=BOT_TOKEN, session=AiohttpSession(proxy=BOT_PROXY))
 dp = Dispatcher()
 
 TWITTER_REGEX = re.compile(r'https?://(?:twitter\.com|x\.com|t\.co)/\S+')
@@ -67,7 +69,7 @@ async def handle_twitter_link(message: types.Message):
         await status_msg.edit_text(f"error: {e}")
 
 async def main():
-    print("Running...")
+    print(f"Running... Telegram proxy: {'enabled' if BOT_PROXY else 'disabled'}")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
