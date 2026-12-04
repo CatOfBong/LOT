@@ -1,6 +1,7 @@
 import os
 import re
 import asyncio
+import logging
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, types
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -15,6 +16,7 @@ BOT_PROXY = os.getenv("BOT_PROXY", "").strip() or None
 
 bot = Bot(token=BOT_TOKEN, session=AiohttpSession(proxy=BOT_PROXY))
 dp = Dispatcher()
+logger = logging.getLogger(__name__)
 
 TWITTER_REGEX = re.compile(r'https?://(?:twitter\.com|x\.com|t\.co)/\S+')
 
@@ -35,8 +37,7 @@ async def handle_twitter_link(message: types.Message):
         filepath = await asyncio.to_thread(download_twitter_media, url)
 
         if not filepath or not os.path.exists(filepath):
-            await status_msg.edit_text("not a media")
-            return
+            raise FileNotFoundError(f"Downloader returned a missing file: {filepath!r}")
 
         file_size_mb = os.path.getsize(filepath) / (1024 * 1024)
         if file_size_mb > 49:
@@ -65,10 +66,12 @@ async def handle_twitter_link(message: types.Message):
             if os.path.exists(filepath):
                 os.remove(filepath)
 
-    except Exception as e:
-        await status_msg.edit_text(f"error: {e}")
+    except Exception:
+        logger.exception("Failed to process Twitter/X link: %s", url)
+        await status_msg.edit_text("couldn't download media")
 
 async def main():
+    logging.basicConfig(level=logging.INFO)
     print(f"Running... Telegram/media proxy: {'enabled' if BOT_PROXY else 'disabled'}")
     await dp.start_polling(bot)
 
