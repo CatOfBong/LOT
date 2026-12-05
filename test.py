@@ -1,6 +1,6 @@
 import logging
 import os
-import subprocess
+from pathlib import Path
 import yt_dlp
 
 logger = logging.getLogger(__name__)
@@ -9,28 +9,13 @@ def clean_twitter_url(url: str) -> str:
     """Убирает параметры, сохраняя выбранный номер видео."""
     return url.split('?', 1)[0].split('#', 1)[0]
 
-def convert_to_gif(mp4_path: str) -> str:
-    """Конвертирует MP4 без звука в оптимизированный GIF"""
-    gif_path = os.path.splitext(mp4_path)[0] + '.gif'
-    try:
-        subprocess.run([
-            'ffmpeg', '-i', mp4_path,
-            '-vf', 'fps=15,scale=480:-1:flags=lanczos',
-            '-y', gif_path
-        ], check=True, capture_output=True, text=True)
-        os.remove(mp4_path)
-        return gif_path
-    except (FileNotFoundError, subprocess.CalledProcessError) as error:
-        details = error.stderr if isinstance(error, subprocess.CalledProcessError) else str(error)
-        logger.warning("GIF conversion failed; keeping MP4: %s", details)
-        return mp4_path
-
-def download_twitter_media(url: str, *, verbose: bool = False) -> str:
+def download_twitter_media(url: str, *, verbose: bool = False, output_dir: str | Path = 'loads') -> str:
     """
     Главная функция скачивания.
     Возвращает абсолютный путь к файлу. Ошибки передаются вызывающему коду.
     """
-    os.makedirs("loads", exist_ok=True)
+    output_dir = os.path.abspath(output_dir)
+    os.makedirs(output_dir, exist_ok=True)
     clean_url = clean_twitter_url(url)
     
     ydl_opts = {
@@ -38,7 +23,7 @@ def download_twitter_media(url: str, *, verbose: bool = False) -> str:
         'proxy': os.getenv('BOT_PROXY', '').strip() or None,
         'noplaylist': True,
         'playlist_items': '1',
-        'outtmpl': os.path.abspath(os.path.join("loads", "%(id)s.%(ext)s")), # Абсолютный путь!
+        'outtmpl': os.path.join(output_dir, "%(id)s.%(ext)s"),
         'restrictfilenames': True,
         'cookiefile': 'cookies.txt' if os.path.exists('cookies.txt') else None,
         'quiet': not verbose,
@@ -60,9 +45,6 @@ def download_twitter_media(url: str, *, verbose: bool = False) -> str:
         if not filepath:
             raise FileNotFoundError(f"yt-dlp finished but the downloaded file is missing: {candidates}")
 
-        ext = os.path.splitext(filepath)[1].lower()
         acodec = info.get('acodec')
         logger.info("Media downloaded: id=%s, acodec=%s, file=%s", info.get('id'), acodec, filepath)
-        if ext == '.mp4' and acodec == 'none':
-            return convert_to_gif(filepath)
         return filepath
